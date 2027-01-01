@@ -44,6 +44,31 @@ s status                     what happened lately
 
 Any model Pi can reach works. Nothing here needs a cloud model.
 
+## What made it faster
+
+Small local models get slower and worse the more they have to read before they start. So most of the gains came from taking things away. All measured on our own Macs on 1 January 2027, mostly one run each, so read them as a guide.
+
+| What we changed | Before | After |
+|---|---|---|
+| One word in Pi's settings, for chats inside T3 Code | 26,700 tokens at the start | 9,600 |
+| Pi without skills, rule files and extensions, for the loop | 6,600 tokens at the start | 1,400, job included |
+| Shorter descriptions for our 17 skills | 2,500 tokens, Qwen picks the right one 55 times in 60 | 1,250 tokens, 59 in 60 |
+| Our longest everyday skill, split in two | 3,000 tokens, 21 of 21 questions right | 580 tokens, 21 of 21 |
+| Ending an attempt when a model only re-checks finished work | 40 steps for one job | 9 steps for the same job |
+| Seven helpers at once instead of one by one | about 8 seconds a file | about 2.5 seconds a file |
+
+**The T3 Code one.** T3 Code gives Pi 86 extra tools. It normally holds them back until a model asks, but loads all of them when a model is set to `openai-completions`. If your model server also speaks the Responses API, as Splash and llama.cpp do, change one word in `~/.pi/agent/models.json`:
+
+```json
+"api": "openai-responses"
+```
+
+The tools still work: the model searches for one when it needs it. Seen with T3 Code 0.1.18 and Pi 1.12.0.
+
+**Shortening a skill safely.** Write the exam first: real requests, and the skill each one should load. Run it on the old text, shorten, run it again. Keep the short one only if the score holds. Ours went up, because long descriptions tempted Qwen into loading skills for plain coding jobs.
+
+**More helpers is not always faster.** One of our Macs serves eight requests at once, but slows down badly when all eight are reading. Four on that one and three on the other worked better than filling every place.
+
 ## Set up
 
 You need macOS, Node 24, Pi, the `gh` command signed in, and a GitHub project with Node tests.
@@ -64,3 +89,7 @@ It is one wall, not a separate machine. Do not point it at something you cannot 
 It is young. So far it has mostly worked on its own code. It cannot see whether a page looks right, it does not deploy, and the judge can miss things.
 
 Ideas from Lauren Tan's talks on agent teams. No text or code from pstack is used.
+
+## License
+
+[MIT](LICENSE)

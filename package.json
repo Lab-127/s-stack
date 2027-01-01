@@ -2,6 +2,7 @@
   "name": "s-stack",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "bin": { "s": "src/cli.js" },
   "engines": { "node": ">=24" },
