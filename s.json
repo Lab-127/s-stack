@@ -1,0 +1,17 @@
+{
+  "goals": [
+    "A change reaches main only after its checks pass on the exact commit that lands.",
+    "No model can approve its own work, edit the rules, or merge.",
+    "When anything is unclear or fails, the loop stops and asks. It never guesses a pass.",
+    "s-stack stays small: every part must be needed, and it has no dependencies."
+  ],
+  "principles": [
+    "Remove before adding.",
+    "One job, one tool.",
+    "A rule that code can enforce is code, not a sentence."
+  ],
+  "test": "npm test",
+  "prove": "node --test",
+  "width": 3,
+  "release": true
+}
