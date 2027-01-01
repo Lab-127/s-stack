@@ -98,6 +98,11 @@ export function createLoop({ name, url, home, project, forge, ask }) {
 
     let feedback;
     let verdict;
+    const reasons = [];
+    const refuse = (attempt, why) => {
+      feedback = why;
+      reasons.push(`Try ${attempt + 1}: ${why.slice(0, 700)}`);
+    };
     const desk = join(work, 'desk');
     for (let attempt = 0; attempt < rounds; attempt += 1) {
       if (attempt === 0 || attempt === rounds - 1) await clone(mirror, desk, base, rules.modules);
@@ -109,13 +114,13 @@ export function createLoop({ name, url, home, project, forge, ask }) {
       const checked = await gate({ repo: tree, base, head, rules, kind, work });
       note({ issue: issue.number, step: 'build', attempt, ok: checked.ok, failed: checked.step, why: checked.why?.slice(0, 600), model: reply.model, stop: reply.stop, turns: reply.turns, read: reply.read, wrote: reply.wrote });
       if (!checked.ok) {
-        feedback = checked.why;
+        refuse(attempt, checked.why);
         continue;
       }
       verdict = verdict ? { ...await proveWith({ repo: tree, head, rules, file: verdict.file, work }), file: verdict.file } : await askJudge({ issue, work, head, base });
       if (verdict.missing) return { ok: false, why: verdict.why };
       if (!verdict.ok) {
-        feedback = `Tests written by someone else fail:\n${verdict.why}`;
+        refuse(attempt, `Tests written by someone else fail:\n${verdict.why}`);
         note({ issue: issue.number, step: 'blocked', attempt, why: verdict.why.slice(0, 600) });
         continue;
       }
@@ -123,7 +128,7 @@ export function createLoop({ name, url, home, project, forge, ask }) {
       landing = turn.then(() => undefined, () => undefined);
       return turn;
     }
-    return { ok: false, why: feedback };
+    return { ok: false, why: reasons.join('\n\n') };
   }
 
   async function finish(issue) {
@@ -138,10 +143,10 @@ export function createLoop({ name, url, home, project, forge, ask }) {
     } catch (error) {
       result = { ok: false, why: error.message };
     }
-    note({ issue: issue.number, title: issue.title, found: issue.labels.includes('found'), step: result.ok ? 'landed' : 'needs-you', pr: result.pr, why: result.why?.slice(0, 600) });
+    note({ issue: issue.number, title: issue.title, found: issue.labels.includes('found'), step: result.ok ? 'landed' : 'needs-you', pr: result.pr, why: result.why?.slice(0, 2200) });
     if (!result.ok) {
       await forge.move(issue.number, 'building', 'needs-you');
-      await forge.say(issue.number, `I stopped. The last reason:\n\n\`\`\`\n${result.why.slice(-2500)}\n\`\`\``);
+      await forge.say(issue.number, `I stopped. This is why:\n\n\`\`\`\n${result.why.slice(-2500)}\n\`\`\``);
     }
     return { issue: issue.number, title: issue.title, ...result };
   }

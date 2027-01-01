@@ -194,6 +194,19 @@ test('git settings planted by a model are never used outside its desk', async ()
   assert.equal(existsSync(join(home, 'planted')), false);
 });
 
+test('when it gives up, the reason of every try is told', async () => {
+  let tries = 0;
+  const builder = ({ dir }) => {
+    tries += 1;
+    write(dir, tries === 1 ? { 'package.json': '{}\n' } : { 'add.js': good });
+  };
+  const { loop, forge, said } = await world(models(builder, fairJudge));
+  await forge.add('Fix add', '', ['ready']);
+  const [result] = await loop.runReady();
+  assert.match(result.why, /Try 1: package.json: locked[\s\S]*Try 3: No test proves/);
+  assert.match(said[0], /Try 1: package.json: locked/);
+});
+
 test('the last try starts from a clean copy', async () => {
   let tries = 0;
   const builder = ({ dir }) => {
