@@ -14,13 +14,24 @@ Most agent setups are long instructions that a model may or may not follow. Here
 
 ```
 s init                       set a project up
-s add "title" "what"         give the loop a job
+s add "title" "what"         give the loop a job; add hard, or after:4 to wait for job 4
 s run                        build, check, merge and release every ready job
 s hunt                       look for one real bug and queue it
 s check                      run the bans on your own unfinished work
 s swarm "question" a b c     ask the same question about many things at once
 s status                     what happened lately
 ```
+
+## Or just say it
+
+Start a message in Pi or Oh My Pi, also inside T3 Code, with one of these and your idea:
+
+| | |
+|---|---|
+| `/s-stack` `s-stack` `s stack` `stk` | the usual way: the small model builds, the strong one takes over after two failed tries |
+| `/s-stack-hard` `s-stack-hard` `s stack hard` `stkh` | the strong model builds every piece |
+
+The chat asks a few questions, shows you a plan in small pieces, and adds and runs them after your yes. It costs no tokens until you say it. To install it, link `chat/extension.ts` into `~/.pi/agent/extensions/` or `~/.omp/agent/extensions/` as `s-stack.ts`. For the `/` menu, link the two `.md` files in `chat/` into `~/.pi/agent/prompts/` or `~/.omp/agent/commands/`.
 
 ## What keeps it honest
 

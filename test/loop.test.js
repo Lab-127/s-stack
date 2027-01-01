@@ -33,6 +33,7 @@ async function world(ask) {
   const branches = new Map();
   const forge = {
     issues: async (label) => [...issues.values()].filter(({ labels }) => labels.includes(label)),
+    open: async () => [...issues.values()].filter(({ closed }) => !closed).map(({ number }) => number),
     async add(title, body, labels) {
       issues.set(issues.size + 1, { number: issues.size + 1, title, body, labels });
       return issues.size;
@@ -65,7 +66,7 @@ async function world(ask) {
 
 const write = (dir, files) => Object.entries(files).forEach(([name, text]) => writeFileSync(join(dir, name), text));
 const models = (builder, judge) => async (call) => {
-  (call.role === 'builder' ? builder : judge)(call);
+  (['builder', 'hard'].includes(call.role) ? builder : judge)(call);
   return { ok: true, model: 'fake', turns: 1, read: 1, wrote: 1 };
 };
 const fairJudge = ({ dir }) => write(dir, { 'judge.test.js': check(5, 6, 11) });
@@ -195,6 +196,54 @@ test('the last try starts from a clean copy', async () => {
   await forge.add('Fix add', '', ['ready']);
   const [result] = await loop.runReady();
   assert.equal(result.ok, true, result.why);
+});
+
+const piece = (name) => ({
+  [`${name}.js`]: `export const ${name} = () => '${name}';\n`,
+  [`${name}.test.js`]: `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { ${name} } from './${name}.js';\ntest('${name}', () => assert.equal(${name}(), '${name}'));\n`,
+});
+const nameIn = (prompt) => /TASK: Make (\w+)/.exec(prompt)[1];
+const pieceJudge = ({ dir, prompt }) => write(dir, { 'judge.test.js': piece(nameIn(prompt))[`${nameIn(prompt)}.test.js`] });
+
+test('a job waits for the one it needs, and sees its code', async () => {
+  const sawFirst = {};
+  const builder = ({ dir, prompt }) => {
+    sawFirst[nameIn(prompt)] = existsSync(join(dir, 'first.js'));
+    write(dir, piece(nameIn(prompt)));
+  };
+  const { loop, forge } = await world(models(builder, pieceJudge));
+  await forge.add('Make second', 'Say second.\n\nAfter: #2', ['ready']);
+  await forge.add('Make first', 'Say first.', ['ready']);
+  const results = await loop.runReady();
+  assert.deepEqual(results.map(({ title, ok }) => [title, ok]), [['Make first', true], ['Make second', true]]);
+  assert.equal(sawFirst.second, true);
+});
+
+test('when a job fails, the ones that need it are left alone', async () => {
+  const builder = ({ dir, prompt }) => {
+    if (nameIn(prompt) !== 'first') write(dir, piece(nameIn(prompt)));
+  };
+  const { loop, forge, issues } = await world(models(builder, pieceJudge));
+  await forge.add('Make first', '', ['ready']);
+  await forge.add('Make second', 'After: #1', ['ready']);
+  await forge.add('Make third', '', ['ready']);
+  const results = await loop.runReady();
+  assert.deepEqual(results.map(({ title, ok }) => [title, ok]).sort(), [['Make first', false], ['Make third', true]]);
+  assert.deepEqual(results.waiting, [{ issue: 2, title: 'Make second', for: [1] }]);
+  assert.deepEqual(issues.get(2).labels, ['ready']);
+});
+
+test('a hard job goes to the stronger model from the first try', async () => {
+  const roles = [];
+  const builder = ({ role, dir, prompt }) => {
+    roles.push(role);
+    write(dir, piece(nameIn(prompt)));
+  };
+  const { loop, forge } = await world(models(builder, pieceJudge));
+  await forge.add('Make first', '', ['ready', 'hard']);
+  await forge.add('Make second', '', ['ready']);
+  await loop.runReady();
+  assert.deepEqual(roles.sort(), ['builder', 'hard']);
 });
 
 test('an interrupted job is picked up once, even while GitHub still lists it late', async () => {

@@ -5,6 +5,7 @@ import { must } from './shell.js';
 const labels = {
   ready: 'The loop may build this', building: 'The loop is on it', 'needs-you': 'The loop stopped and needs a person',
   bug: 'Something is broken', found: 'The loop found this itself', refactor: 'Behaviour stays the same', behaviour: 'Existing tests may change',
+  hard: 'The stronger model builds this from the first try',
 };
 
 export function numberIn(reply) {
@@ -28,6 +29,9 @@ export function github(slug) {
       return list.filter((issue) => !issue.pull_request && trusted.includes(issue.author_association))
         .map(({ number, title, body, labels: names }) => ({ number, title, body: body ?? '', labels: names.map(({ name }) => name) }))
         .sort((a, b) => a.number - b.number);
+    },
+    async open() {
+      return JSON.parse(await must('gh', ['api', '--paginate', '--slurp', `repos/${slug}/issues?state=open&per_page=100`])).flat().map(({ number }) => number);
     },
     async add(title, body, names) {
       return numberIn(await gh('issue', 'create', '--title', tidy(title), '--body', tidy(body), ...names.flatMap((name) => ['--label', name])));

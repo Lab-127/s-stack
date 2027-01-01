@@ -6,6 +6,8 @@ import { git, must } from './shell.js';
 
 const rounds = 3;
 
+export const waitsFor = ({ body }) => [...(/^After: (.+)$/m.exec(body ?? '')?.[1] ?? '').matchAll(/#(\d+)/g)].map(([, number]) => Number(number));
+
 export function createLoop({ name, url, home, project, forge, ask }) {
   const mirror = join(home, 'repos', `${name}.git`);
   const rules = { ...project, prove: project.prove ?? 'node --test' };
@@ -99,7 +101,7 @@ export function createLoop({ name, url, home, project, forge, ask }) {
     for (let attempt = 0; attempt < rounds; attempt += 1) {
       if (attempt === 0 || attempt === rounds - 1) await clone(mirror, desk, base, rules.modules);
       const reply = await ask({
-        role: 'builder', attempt, dir: desk, scratch: join(work, 'scratch'), log: join(work, 'builder.jsonl'),
+        role: issue.labels.includes('hard') ? 'hard' : 'builder', attempt, dir: desk, scratch: join(work, 'scratch'), log: join(work, 'builder.jsonl'),
         system: builder.system, prompt: builder.prompt({ issue, project: rules, feedback }),
       });
       const head = await save(desk, tree, issue);
@@ -148,9 +150,25 @@ export function createLoop({ name, url, home, project, forge, ask }) {
     for (const { number } of interrupted) await forge.move(number, 'building', 'ready');
     const queue = [...new Map([...interrupted, ...await forge.issues('ready')].map((issue) => [issue.number, issue])).values()];
     const results = [];
-    await Promise.all(Array.from({ length: Math.min(project.width ?? 3, queue.length) }, async () => {
-      while (queue.length) results.push(await finish(queue.shift()));
-    }));
+    const open = new Set([...await forge.open(), ...queue.map(({ number }) => number)]);
+    const isFree = (issue) => waitsFor(issue).every((number) => !open.has(number));
+    const running = new Set();
+    while (queue.length || running.size) {
+      const next = running.size < (project.width ?? 3) ? queue.findIndex(isFree) : -1;
+      if (next < 0 && !running.size) break;
+      if (next < 0) {
+        await Promise.race(running);
+        continue;
+      }
+      const [issue] = queue.splice(next, 1);
+      const job = finish(issue).then((result) => {
+        results.push(result);
+        if (result.ok) open.delete(issue.number);
+        running.delete(job);
+      });
+      running.add(job);
+    }
+    results.waiting = queue.map((issue) => ({ issue: issue.number, title: issue.title, for: waitsFor(issue).filter((number) => open.has(number)) }));
     if (project.release && results.some(({ ok }) => ok)) results.release = await release();
     return results;
   }

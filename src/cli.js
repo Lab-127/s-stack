@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import { ask } from './agent.js';
 import { github } from './forge.js';
 import { parseDiff, judgeDiff } from './bans.js';
@@ -14,7 +15,7 @@ const home = process.env.S_HOME ?? join(homedir(), '.s-stack');
 const [command, ...words] = process.argv.slice(2);
 
 const help = `s init                     set this project up
-s add "title" "what"       give the loop a job
+s add "title" "what"       give the loop a job; add hard, or after:4 to wait for job 4
 s check                    run bans on the current working tree against origin/main
 s run                      build, check, judge, merge and release every ready job
 s hunt                     look for one real bug and queue it
@@ -65,17 +66,25 @@ const commands = {
     console.log('Ready. Edit the goals in s.json, commit it to main, then use: s add');
   },
   async add() {
-    const [title, body = '', ...labels] = words;
+    const [title, body = '', ...rest] = words;
     if (!title) throw new Error('Give the job a title: s add "title" "what it should do"');
+    const after = rest.filter((word) => word.startsWith('after:')).flatMap((word) => word.slice(6).split(',')).map((number) => `#${number.replace('#', '')}`);
+    const labels = rest.filter((word) => !word.startsWith('after:'));
     const { forge } = await open();
-    console.log(`#${await forge.add(title, body, ['ready', ...labels])}`);
+    const number = await forge.add(title, after.length ? `${body}\n\nAfter: ${after.join(', ')}` : body, ['ready', ...labels]);
+    for (let look = 0; look < 15; look += 1) {
+      if ((await forge.issues('ready')).some((issue) => issue.number === number)) break;
+      await pause(1000);
+    }
+    console.log(`#${number}`);
   },
   async run() {
     const place = await open();
     await git(place.root, 'fetch', '-q', 'origin');
     const results = await alone(place.name, async () => (await loopFor(place)).runReady());
     for (const { issue, title, ok, pr, why } of results) console.log(ok ? `landed     #${issue} ${title} (PR #${pr})` : `needs you  #${issue} ${title}\n           ${why.split('\n')[0]}`);
-    if (!results.length) console.log('Nothing is ready.');
+    for (const { issue, title, for: others } of results.waiting) console.log(`waiting    #${issue} ${title} (for ${others.map((number) => `#${number}`).join(', ')})`);
+    if (!results.length && !results.waiting.length) console.log('Nothing is ready.');
     if (results.release) console.log(`released   ${results.release}`);
   },
   async hunt() {

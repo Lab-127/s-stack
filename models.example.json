@@ -1,5 +1,6 @@
 {
   "builder": ["fast/your-model", "second/your-model", "strong/your-bigger-model"],
+  "hard": ["strong/your-bigger-model"],
   "judge": ["strong/your-bigger-model"],
-  "swarm": { "fast/your-model": 3, "second/your-model": 4 }
+  "swarm": {"fast/your-model": 3, "second/your-model": 4}
 }

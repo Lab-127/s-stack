@@ -7,13 +7,14 @@ const mine = () => join(homedir(), '.s-stack', 'models.json');
 
 export function models() {
   if (!existsSync(mine())) throw new Error(`Say which models to use: copy models.example.json to ${mine()} and put your own in.`);
-  return read(mine());
+  const chosen = read(mine());
+  return { hard: chosen.judge, ...chosen };
 }
 
 export function providers() {
   const live = read(join(homedir(), '.pi/agent/models.json')).providers;
-  const { builder, judge, swarm } = models();
-  const names = new Set([...builder, ...judge, ...Object.keys(swarm)].map((model) => model.split('/')[0]));
+  const { builder, hard, judge, swarm } = models();
+  const names = new Set([...builder, ...hard, ...judge, ...Object.keys(swarm)].map((model) => model.split('/')[0]));
   return Object.fromEntries([...names].map((name) => {
     if (!live[name]) throw new Error(`Pi does not know the provider "${name}". Add it to ~/.pi/agent/models.json.`);
     return [name, live[name]];
