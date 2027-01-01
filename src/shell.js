@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 
-export function run(command, args, { cwd, env, minutes = 5, input, onLine } = {}) {
+export function run(command, args, { cwd, env, minutes = 5, quiet = minutes, input, onLine } = {}) {
   return new Promise((resolve) => {
     const child = spawn(command, args, { cwd, env: env ?? process.env, detached: true });
     let out = '';
     let pending = '';
     let timedOut = false;
+    let silence;
     const stop = () => {
       try {
         process.kill(-child.pid, 'SIGKILL');
@@ -13,11 +14,18 @@ export function run(command, args, { cwd, env, minutes = 5, input, onLine } = {}
         if (error.code !== 'ESRCH') throw error;
       }
     };
-    const timer = setTimeout(() => {
+    const giveUp = () => {
       timedOut = true;
       stop();
-    }, minutes * 60_000);
+    };
+    const listen = () => {
+      clearTimeout(silence);
+      silence = setTimeout(giveUp, quiet * 60_000);
+    };
+    const timer = setTimeout(giveUp, minutes * 60_000);
+    listen();
     const collect = (chunk) => {
+      listen();
       out = (out + chunk).slice(-4_000_000);
       if (!onLine) return;
       const lines = (pending + chunk).split('\n');
@@ -28,10 +36,12 @@ export function run(command, args, { cwd, env, minutes = 5, input, onLine } = {}
     child.stderr.setEncoding('utf8').on('data', collect);
     child.on('error', (error) => {
       clearTimeout(timer);
+      clearTimeout(silence);
       resolve({ ok: false, code: -1, out: error.message, timedOut });
     });
     child.on('exit', (code) => {
       clearTimeout(timer);
+      clearTimeout(silence);
       stop();
       setImmediate(() => resolve({ ok: code === 0 && !timedOut, code, out, timedOut }));
     });

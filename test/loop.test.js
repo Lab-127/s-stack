@@ -12,7 +12,7 @@ const good = 'export const add = (a, b) => a + b;\n';
 const broken = 'export const add = (a, b) => a - b;\n';
 const check = (left, right, sum) => `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { add } from './add.js';\ntest('adds ${left} and ${right}', () => assert.equal(add(${left}, ${right}), ${sum}));\n`;
 
-async function world(ask) {
+async function world(ask, more = {}) {
   mkdirSync(parent, { recursive: true });
   const home = mkdtempSync(join(parent, 'run-'));
   const url = join(home, 'remote.git');
@@ -58,7 +58,7 @@ async function world(ask) {
     lastRelease: async () => releases.at(-1),
     release: async (tag) => releases.push(tag),
   };
-  const project = { goals: ['add adds'], principles: [], test: 'npm test', prove: 'node --test', width: 3, release: true };
+  const project = { goals: ['add adds'], principles: [], test: 'npm test', prove: 'node --test', width: 3, release: true, ...more };
   const loop = createLoop({ name: 'toy', url, home, project, forge, ask });
   const live = async (file) => git(url, 'show', `main:${file}`);
   return { loop, forge, issues, said, releases, live, home };
@@ -78,6 +78,15 @@ test('a good change is merged and released', async () => {
   assert.equal(result.ok, true, result.why);
   assert.equal(await live('add.js'), good.trim());
   assert.deepEqual(releases, ['v0.1.1']);
+});
+
+test('tests that never finish are refused with the reason', async () => {
+  const open = `${check(1, 2, 3)}setInterval(() => undefined, 1000);\n`;
+  const { loop, forge, live } = await world(models(({ dir }) => write(dir, { 'add.js': good, 'two.test.js': open }), fairJudge), { quiet: 0.03 });
+  await forge.add('Fix add', '', ['ready']);
+  const [result] = await loop.runReady();
+  assert.match(result.why, /never finished/);
+  assert.equal(await live('add.js'), broken.trim());
 });
 
 const cheats = {

@@ -87,6 +87,7 @@ export function createLoop({ name, url, home, project, forge, ask }) {
 
   async function build(issue) {
     const kind = ['refactor', 'behaviour'].find((label) => issue.labels.includes(label)) ?? 'change';
+    const hard = issue.labels.includes('hard');
     const work = join(home, 'work', name, String(issue.number));
     const tree = join(work, 'tree');
     rmSync(work, { recursive: true, force: true });
@@ -101,7 +102,7 @@ export function createLoop({ name, url, home, project, forge, ask }) {
     for (let attempt = 0; attempt < rounds; attempt += 1) {
       if (attempt === 0 || attempt === rounds - 1) await clone(mirror, desk, base, rules.modules);
       const reply = await ask({
-        role: issue.labels.includes('hard') ? 'hard' : 'builder', attempt, dir: desk, scratch: join(work, 'scratch'), log: join(work, 'builder.jsonl'),
+        role: hard ? 'hard' : 'builder', attempt: hard ? attempt + issue.number : attempt, dir: desk, scratch: join(work, 'scratch'), log: join(work, 'builder.jsonl'),
         system: builder.system, prompt: builder.prompt({ issue, project: rules, feedback }),
       });
       const head = await save(desk, tree, issue);

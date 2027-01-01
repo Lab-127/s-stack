@@ -28,6 +28,13 @@ export function profile({ home, tools, dir, scratch, open, reading }) {
   ].join('\n');
 }
 
+async function clearAway(scratch) {
+  const { out } = await run('/bin/ps', ['-Eaxww', '-o', 'pid=,command=']);
+  for (const row of out.split('\n').filter((line) => line.includes(` TMPDIR=${scratch} `))) {
+    await run('/bin/kill', ['-9', row.trim().split(' ')[0]]);
+  }
+}
+
 export async function confined(dir, scratch, command, args, { reading, ...options } = {}) {
   mkdirSync(scratch, { recursive: true });
   const home = realpathSync(homedir());
@@ -58,5 +65,7 @@ export async function confined(dir, scratch, command, args, { reading, ...option
   });
   const file = `${realpathSync(scratch)}.sb`;
   writeFileSync(file, rules);
-  return run('/usr/bin/sandbox-exec', ['-f', file, command, ...args], { ...options, cwd: dir, env });
+  const result = await run('/usr/bin/sandbox-exec', ['-f', file, command, ...args], { ...options, cwd: dir, env });
+  await clearAway(env.TMPDIR);
+  return result;
 }

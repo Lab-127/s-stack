@@ -54,7 +54,7 @@ export async function ask({ role, dir, scratch, system, prompt, log, minutes = 2
     '-p', ...bare, '--agent-dir', barePi(scratch), '--mode', 'json', '--thinking', 'off',
     '--tools', reading ? `read,grep,find,ls${web ? ',bash' : ''}` : 'read,bash,edit,write', '--model', model, '--system-prompt', system, '--', prompt,
   ], {
-    minutes, reading,
+    minutes, reading, quiet: 4,
     onLine: (line, stop) => {
       if (!line.startsWith('{"type":"message_end"')) return;
       appendFileSync(log, line + '\n');
