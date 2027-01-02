@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isTest } from './bans.js';
-import { models, providers } from './models.js';
+import { pick, providers } from './models.js';
 import { confined } from './sandbox.js';
 
 function barePi(scratch) {
@@ -41,12 +41,7 @@ export function usage(line, total, turns = limits.turns) {
   total.error = message.errorMessage;
 }
 
-function pick(role, attempt) {
-  const choices = models()[role];
-  return choices[attempt % choices.length];
-}
-
-export async function ask({ role, dir, scratch, system, prompt, log, minutes = 20, attempt = 0, model = pick(role, attempt), reading = false, web = false }) {
+export async function ask({ role, dir, scratch, system, prompt, log, minutes = 20, attempt = 0, number = 0, model = pick(role, { attempt, number }), reading = false, web = false }) {
   const total = counter();
   mkdirSync(dirname(log), { recursive: true });
   const bare = ['-ne', '-ns', '-np', '-nc', '-na', '--no-mcp', '--no-themes', '--no-session', '--offline'];

@@ -4,8 +4,6 @@ import { clone, gate, isPlainFile, proveWith } from './gate.js';
 import { builder, hunter, judge } from './prompts.js';
 import { git, must } from './shell.js';
 
-const rounds = 3;
-
 export const waitsFor = ({ body }) => [...(/^After: (.+)$/m.exec(body ?? '')?.[1] ?? '').matchAll(/#(\d+)/g)].map(([, number]) => Number(number));
 
 export function createLoop({ name, url, home, project, forge, ask }) {
@@ -38,13 +36,13 @@ export function createLoop({ name, url, home, project, forge, ask }) {
     return git(tree, 'rev-parse', 'HEAD');
   }
 
-  async function askJudge({ issue, work, head, base }) {
+  async function askJudge({ issue, work, head, base, role }) {
     const file = join(work, 'judge.test.js');
     const diff = await git(join(work, 'tree'), 'diff', base, head);
     for (const attempt of [0, 1]) {
       const copy = await clone(join(work, 'tree'), join(work, 'judge'), head, rules.modules);
       const reply = await ask({
-        role: 'judge', attempt, dir: copy, scratch: join(work, 'judge-scratch'), log: join(work, 'judge.jsonl'),
+        role, attempt, number: issue.number, dir: copy, scratch: join(work, 'judge-scratch'), log: join(work, 'judge.jsonl'),
         system: judge.system, prompt: judge.prompt({ issue, project: rules, diff }),
       });
       const made = join(copy, 'judge.test.js');
@@ -87,7 +85,8 @@ export function createLoop({ name, url, home, project, forge, ask }) {
 
   async function build(issue) {
     const kind = ['refactor', 'behaviour'].find((label) => issue.labels.includes(label)) ?? 'change';
-    const hard = issue.labels.includes('hard');
+    const role = issue.labels.includes('hard') ? 'hard' : 'builder';
+    const rounds = project.tries?.[role] ?? 3;
     const work = join(home, 'work', name, String(issue.number));
     const tree = join(work, 'tree');
     rmSync(work, { recursive: true, force: true });
@@ -107,7 +106,7 @@ export function createLoop({ name, url, home, project, forge, ask }) {
     for (let attempt = 0; attempt < rounds; attempt += 1) {
       if (attempt === 0 || attempt === rounds - 1) await clone(mirror, desk, base, rules.modules);
       const reply = await ask({
-        role: hard ? 'hard' : 'builder', attempt: hard ? attempt + issue.number : attempt, dir: desk, scratch: join(work, 'scratch'), log: join(work, 'builder.jsonl'),
+        role, attempt, number: issue.number, dir: desk, scratch: join(work, 'scratch'), log: join(work, 'builder.jsonl'),
         system: builder.system, prompt: builder.prompt({ issue, project: rules, feedback }),
       });
       const head = await save(desk, tree, issue);
@@ -117,7 +116,7 @@ export function createLoop({ name, url, home, project, forge, ask }) {
         refuse(attempt, checked.why);
         continue;
       }
-      verdict = verdict ? { ...await proveWith({ repo: tree, head, rules, file: verdict.file, work }), file: verdict.file } : await askJudge({ issue, work, head, base });
+      verdict = verdict ? { ...await proveWith({ repo: tree, head, rules, file: verdict.file, work }), file: verdict.file } : await askJudge({ issue, work, head, base, role: role === 'hard' ? 'hardJudge' : 'judge' });
       if (verdict.missing) return { ok: false, why: verdict.why };
       if (!verdict.ok) {
         refuse(attempt, `Tests written by someone else fail:\n${verdict.why}`);
@@ -205,7 +204,7 @@ export function createLoop({ name, url, home, project, forge, ask }) {
     const tree = await clone(mirror, join(work, 'tree'), sha, rules.modules);
     const known = (await forge.issues('needs-you')).map(({ title }) => title);
     const reply = await ask({
-      role: 'judge', dir: tree, scratch: join(work, 'scratch'), log: join(work, 'hunt.jsonl'),
+      role: 'hunter', dir: tree, scratch: join(work, 'scratch'), log: join(work, 'hunt.jsonl'),
       system: hunter.system, prompt: hunter.prompt({ project: rules, known }),
     });
     const file = join(tree, 'hunt.test.js');
