@@ -29,4 +29,5 @@ export function addresses() {
   });
 }
 
+export const width = (project) => models().width ?? project.width ?? 3;
 export const seats = () => Object.entries(models().swarm).flatMap(([model, count]) => Array(count).fill(model));

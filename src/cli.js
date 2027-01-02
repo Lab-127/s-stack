@@ -7,7 +7,7 @@ import { ask } from './agent.js';
 import { github } from './forge.js';
 import { parseDiff, judgeDiff } from './bans.js';
 import { createLoop } from './loop.js';
-import { seats } from './models.js';
+import { seats, width } from './models.js';
 import { git, run } from './shell.js';
 import { report, spread, swarm } from './swarm.js';
 
@@ -34,7 +34,7 @@ async function open() {
 
 async function loopFor({ root, url, name, forge }) {
   const project = JSON.parse(await git(root, 'show', 'origin/main:s.json'));
-  return createLoop({ name, url, home, project: { ...project, modules: join(root, 'node_modules') }, forge, ask });
+  return createLoop({ name, url, home, project: { ...project, width: width(project), modules: join(root, 'node_modules') }, forge, ask });
 }
 
 async function alone(name, work) {

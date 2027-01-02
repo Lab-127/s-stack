@@ -86,7 +86,7 @@ You need macOS, Node 24, Pi, the `gh` command signed in, and a GitHub project wi
 
 1. `git clone https://github.com/Lab-127/s-stack`
 2. Put your model servers in Pi's `~/.pi/agent/models.json`.
-3. Copy `models.example.json` to `~/.s-stack/models.json` and name your models.
+3. Copy `models.example.json` to `~/.s-stack/models.json` and name your models. `"width": 6` there is how many jobs run at once on your Mac; without it each project's `s.json` decides.
 4. In your project: `node path/to/s-stack/src/cli.js init`, then write your goals in `s.json`.
 
 ## The sandbox
