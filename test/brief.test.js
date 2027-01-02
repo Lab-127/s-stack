@@ -19,3 +19,9 @@ test('the idea keeps its own lines, and no idea is asked for', () => {
   assert.match(brief(wanted('/s-stack')), /ask what it should be/);
   assert.match(brief(wanted('stkh a page')), /every piece as a hard one: a page/);
 });
+
+test('a message that another chat passes on in T3 Code works the same', () => {
+  const note = '[T3 Code: the agent in T3 thread "a" sent this message, not the user.]\n\n';
+  assert.deepEqual(wanted(`${note}stk a shop page`), { hard: false, idea: 'a shop page' });
+  assert.equal(wanted(`${note}fix the shop page`), undefined);
+});
