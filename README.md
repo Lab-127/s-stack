@@ -53,7 +53,7 @@ The chat asks a few questions, shows you a plan in small pieces, and adds and ru
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | Serves DeepSeek on bigger Macs: judging, and building when Qwen fails twice |
 | GitHub | Jobs are issues, changes are pull requests |
 
-Any model Pi can reach works. Nothing here needs a cloud model.
+Any model Pi can reach works. Nothing here needs a cloud model. If you want Claude at a stage, and Claude Code is signed in on your Mac, name it `claude-code/opus`, `claude-code/sonnet` or `claude-code/haiku`. It runs in Claude Code's restricted mode, and its commands go through the same sandbox, so it can't read your sign-in. It uses your own plan's limits.
 
 ## What made it faster
 
@@ -86,7 +86,7 @@ You need macOS, Node 24, Pi, the `gh` command signed in, and a GitHub project wi
 
 1. `git clone https://github.com/Lab-127/s-stack`
 2. Put your model servers in Pi's `~/.pi/agent/models.json`.
-3. Copy `models.example.json` to `~/.s-stack/models.json` and name your models. `"width": 6` there is how many jobs run at once on your Mac; without it each project's `s.json` decides.
+3. Copy `models.example.json` to `~/.s-stack/models.json` and name your models: one for each try of `builder` (`stk`) and `hard` (`stkh`), and who checks: `judge`, and if you like another `hardJudge` and `hunter`. `"tries": {"builder": 3, "hard": 3}` is how often it tries, 1 to 6. `"turns": {"hard": true}` lets each new job start with the next model in the list, so none waits. `"width": 6` there is how many jobs run at once on your Mac; without it each project's `s.json` decides.
 4. In your project: `node path/to/s-stack/src/cli.js init`, then write your goals in `s.json`.
 
 ## The sandbox

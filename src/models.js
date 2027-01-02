@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { isClaude } from './claude.js';
 
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const mine = () => join(homedir(), '.s-stack', 'models.json');
@@ -30,7 +31,7 @@ export const tries = () => ({ builder: counted(models().tries?.builder), hard: c
 export function providers() {
   const live = read(join(homedir(), '.pi/agent/models.json')).providers;
   const all = models();
-  const names = new Set([...stages.flatMap((stage) => all[stage]), ...Object.keys(all.swarm)].map((model) => model.split('/')[0]));
+  const names = new Set([...stages.flatMap((stage) => all[stage]), ...Object.keys(all.swarm)].filter((model) => !isClaude(model)).map((model) => model.split('/')[0]));
   return Object.fromEntries([...names].map((name) => {
     if (!live[name]) throw new Error(`Pi does not know the provider "${name}". Add it to ~/.pi/agent/models.json.`);
     return [name, live[name]];
